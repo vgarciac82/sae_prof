@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Profesor - Mis Clases (Calendario)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- AdminLTE + Bootstrap + FA -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+
+  <!-- FullCalendar -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.css">
+
+  <style>
+    .fc { --fc-border-color:#dee2e6; }
+    .fc-event-title, .fc-event-time { font-weight:600; }
+    .badge-inline { font-size: 0.75rem; vertical-align: middle; }
+  </style>
+</head>
+<body class="hold-transition">
+
+  <section class="content-header">
+    <div class="container-fluid"><h1>Mis Clases</h1></div>
+  </section>
+
+  <section class="content">
+    <div class="container-fluid">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title"><i class="fas fa-calendar-alt mr-2"></i> Calendario de sesiones</h3>
+        </div>
+        <div class="card-body">
+          <div id="calendar"></div>
+        </div>
+      </div>
+      <div class="alert alert-light border mt-3 mb-0">
+        <i class="fas fa-info-circle mr-1"></i>
+        Tip: haz clic en una clase para <strong>abrir enlace</strong>, <strong>marcar asistencia</strong>, enviar <strong>reporte</strong> o <strong>solicitar cancelación</strong>.
+      </div>
+    </div>
+  </section>
+
+  <!-- JS -->
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <!-- FullCalendar -->
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/main.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fullcalendar@5.11.3/locales-all.min.js"></script>
+
+  <script>
+    // --- Datos mock (agenda del profesor) ---
+    // asistencia: "Pendiente" | "Asistió" | "No asistió"
+    // cancelSolicitada: bandera para deshabilitar la acción
+    var agenda = [
+      {fecha:"2025-08-21",hora:"08:00",grupo:"A1",nivel:"Básico", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false},
+      {fecha:"2025-08-22",hora:"10:00",grupo:"B2",nivel:"Intermedio", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false},
+      {fecha:"2025-08-23",hora:"12:00",grupo:"C1",nivel:"Avanzado", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false},
+      {fecha:"2025-08-24",hora:"09:00",grupo:"A2",nivel:"Básico", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false}
+    ];
+
+    // Mapear agenda -> eventos FullCalendar
+    function buildEvents() {
+      return agenda.map(function(c, idx){
+        var iso = c.fecha + "T" + c.hora + ":00";
+        var color = c.cancelSolicitada ? "#ffc107" : "#17a2b8"; // amarillo si ya se solicitó cancelación
+        var title = c.grupo + " (" + c.nivel + ")";
+        if (c.cancelSolicitada) {
+          title += "  [Solicitud de cancelación]";
+        }
+        return {
+          id: String(idx),
+          title: title,
+          start: iso,
+          backgroundColor: color,
+          borderColor: color,
+          extendedProps: {
+            idx: idx,
+            enlace: c.enlace,
+            asistencia: c.asistencia,
+            cancelSolicitada: c.cancelSolicitada,
+            grupo: c.grupo,
+            nivel: c.nivel,
+            fecha: c.fecha,
+            hora: c.hora
+          }
+        };
+      });
+    }
+
+    // Helpers UI
+    function badgeAsistencia(s) {
+      var map = {"Pendiente":"secondary","Asistió":"success","No asistió":"danger"};
+      var cls = map[s] || "secondary";
+      return '<span class="badge badge-' + cls + ' badge-inline">' + s + '</span>';
+    }
+
+    function abrirEnlaceDummy() {
+      Swal.fire("Abrir enlace","Dummy Zoom/Meet","info");
+    }
+
+    function marcarAsistencia(idx, calendar, calEvent) {
+      Swal.fire({
+        title: "Marcar asistencia (" + agenda[idx].grupo + ")",
+        input: "select",
+        inputOptions: {"Asistió":"Asistió","No asistió":"No asistió"},
+        inputPlaceholder: "Selecciona",
+        showCancelButton: true,
+        confirmButtonText: "Guardar"
+      }).then(function(r){
+        if (r.isConfirmed && r.value) {
+          agenda[idx].asistencia = r.value;
+          // refrescar solo el evento afectado (actualizar título/no, solo mostramos badge en modal)
+          // Podríamos actualizar color si se desea.
+          calendar.refetchEvents();
+          Swal.fire("Guardado","Asistencia registrada (demo).","success");
+        }
+      });
+    }
+
+    function reportarClase(idx) {
+      Swal.fire({
+        title: "Reporte de clase (" + agenda[idx].grupo + ")",
+        input: "textarea",
+        inputPlaceholder: "Escribe tus observaciones...",
+        showCancelButton: true,
+        confirmButtonText: "Enviar"
+      }).then(function(r){
+        if (r.isConfirmed) Swal.fire("Enviado","Reporte enviado (demo).","success");
+      });
+    }
+
+    function solicitarCancelar(idx, calendar) {
+      if (agenda[idx].cancelSolicitada) {
+        Swal.fire("Aviso","Ya solicitaste cancelar esta clase.","info");
+        return;
+      }
+      Swal.fire({
+        title: "Solicitar Cancelar Clase",
+        html:
+          '<div class="text-left mb-2">Describe el motivo:</div>' +
+          '<textarea id="motivoCancel" class="swal2-textarea" placeholder="Motivo"></textarea>',
+        showCancelButton: true,
+        confirmButtonText: "Enviar solicitud",
+        cancelButtonText: "Cerrar",
+        preConfirm: function(){
+          var txt = document.getElementById("motivoCancel").value.trim();
+          if (!txt) {
+            Swal.showValidationMessage("Por favor escribe un motivo.");
+            return false;
+          }
+          return txt;
+        }
+      }).then(function(res){
+        if (res.isConfirmed) {
+          agenda[idx].cancelSolicitada = true;
+          // refrescar el calendario para que el evento cambie a amarillo y muestre leyenda
+          calendar.refetchEvents();
+          Swal.fire("Solicitud enviada","Tu solicitud fue enviada al administrador (demo).","success");
+        }
+      });
+    }
+
+    // Modal de acciones del evento
+    function showEventoAcciones(info, calendar) {
+      var p = info.event.extendedProps;
+      var idx = parseInt(p.idx, 10);
+
+      var cancelBtnState = agenda[idx].cancelSolicitada ? ' disabled title="Solicitud ya enviada"' : ' title="Solicitar Cancelar Clase"';
+
+      var contenido =
+        '<div class="text-left">' +
+          '<p class="mb-1"><strong>Grupo:</strong> ' + p.grupo + ' (' + p.nivel + ')</p>' +
+          '<p class="mb-1"><strong>Fecha:</strong> ' + p.fecha + ' &nbsp; <strong>Hora:</strong> ' + p.hora + '</p>' +
+          '<p class="mb-2"><strong>Asistencia:</strong> ' + badgeAsistencia(agenda[idx].asistencia) + '</p>' +
+          '<div class="d-flex flex-wrap">' +
+            '<button class="btn btn-outline-primary btn-sm mr-2 mb-2" id="btnAbrir">' +
+              '<i class="fas fa-external-link-alt mr-1"></i> Abrir enlace' +
+            '</button>' +
+            '<button class="btn btn-outline-success btn-sm mr-2 mb-2" id="btnAsistencia">' +
+              '<i class="fas fa-user-check mr-1"></i> Marcar asistencia' +
+            '</button>' +
+            '<button class="btn btn-outline-info btn-sm mr-2 mb-2" id="btnReporte">' +
+              '<i class="fas fa-flag mr-1"></i> Reporte de clase' +
+            '</button>' +
+            '<button class="btn btn-outline-warning btn-sm mb-2" id="btnCancelar"' + cancelBtnState + '>' +
+              '<i class="fas fa-calendar-times mr-1"></i> Solicitar cancelar' +
+            '</button>' +
+          '</div>' +
+        '</div>';
+
+      Swal.fire({
+        title: "Acciones de clase",
+        html: contenido,
+        showConfirmButton: false,
+        showCloseButton: true,
+        didOpen: function(){
+          document.getElementById("btnAbrir").addEventListener("click", function(){ abrirEnlaceDummy(); });
+          document.getElementById("btnAsistencia").addEventListener("click", function(){ marcarAsistencia(idx, calendar, info.event); });
+          document.getElementById("btnReporte").addEventListener("click", function(){ reportarClase(idx); });
+          var btnCanc = document.getElementById("btnCancelar");
+          if (btnCanc) {
+            btnCanc.addEventListener("click", function(){ solicitarCancelar(idx, calendar); });
+          }
+        }
+      });
+    }
+
+    // --- Init calendario ---
+    document.addEventListener("DOMContentLoaded", function(){
+      var calendarEl = document.getElementById("calendar");
+      var calendar = new FullCalendar.Calendar(calendarEl, {
+        initialView: "dayGridMonth",
+        headerToolbar: {
+          left: "prev,next today",
+          center: "title",
+          right: "dayGridMonth,timeGridWeek,timeGridDay,listWeek"
+        },
+        height: "auto",
+        locale: "es",
+        nowIndicator: true,
+        selectable: false,
+        events: function(fetchInfo, success, failure){
+          try {
+            success(buildEvents());
+          } catch(e) {
+            failure(e);
+          }
+        },
+        eventClick: function(info){
+          showEventoAcciones(info, calendar);
+        }
+      });
+      calendar.render();
+    });
+  </script>
+</body>
+</html>

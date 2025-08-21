@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Profesor - Mi Dashboard</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- CSS desde CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
+</head>
+<body class="hold-transition">
+
+  <!-- Header -->
+  <section class="content-header">
+    <div class="container-fluid"><h1>Mi Dashboard</h1></div>
+  </section>
+
+  <!-- Contenido -->
+  <section class="content">
+    <div class="container-fluid">
+
+      <!-- Clases programadas de HOY (arriba) -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fas fa-calendar-day mr-2"></i>Clases programadas de HOY</h3>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table id="tblClasesHoy" class="table table-striped table-bordered">
+                  <thead class="thead-light">
+                    <tr>
+                      <th>Hora</th>
+                      <th>Grupo</th>
+                      <th>Nivel</th>
+                      <th>Enlace</th>
+                      <th>Asistencia</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Alumnos por grupo (abajo) -->
+      <div class="row">
+        <div class="col-12">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title"><i class="fas fa-users mr-2"></i>Alumnos por grupo</h3>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table id="tblGrupos" class="table table-striped table-bordered">
+                  <thead class="thead-light">
+                    <tr><th>Grupo</th><th>Alumnos inscritos</th></tr>
+                  </thead>
+                  <tbody></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- JS desde CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap4.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script>
+    // --- Datos mock ---
+    var clasesHoy = [
+      {hora:"08:00", grupo:"A1", nivel:"Básico", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false},
+      {hora:"10:00", grupo:"B2", nivel:"Intermedio", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false},
+      {hora:"12:00", grupo:"C1", nivel:"Avanzado", enlace:"#", asistencia:"Pendiente", cancelSolicitada:false}
+    ];
+    var grupos = [
+      {grupo:"A1", alumnos:4},
+      {grupo:"B2", alumnos:1},
+      {grupo:"C1", alumnos:2}
+    ];
+
+    // --- Helpers ---
+    function renderAsistenciaBadge(s) {
+      var map = {"Pendiente":"secondary","Asistió":"success","No asistió":"danger"};
+      var cls = map[s] || "secondary";
+      return '<span class="badge badge-' + cls + '">' + s + '</span>';
+    }
+
+    function abrirEnlace() {
+      Swal.fire('Abrir enlace', 'Dummy Zoom/Meet', 'info');
+    }
+
+    function marcarAsistencia(idx) {
+      Swal.fire({
+        title: 'Marcar asistencia',
+        input: 'select',
+        inputOptions: {"Asistió":"Asistió","No asistió":"No asistió"},
+        inputPlaceholder: 'Selecciona',
+        showCancelButton: true,
+        confirmButtonText: 'Guardar'
+      }).then(function(res){
+        if (res.isConfirmed && res.value) {
+          clasesHoy[idx].asistencia = res.value;
+          $('#tblClasesHoy').DataTable().row(idx).data(clasesHoy[idx]).draw(false);
+          Swal.fire('Guardado', 'Asistencia registrada (demo).', 'success');
+        }
+      });
+    }
+
+    function solicitarCancelar(idx) {
+      if (clasesHoy[idx].cancelSolicitada) {
+        Swal.fire('Aviso', 'Ya existe una solicitud de cancelación para esta clase.', 'info');
+        return;
+      }
+      Swal.fire({
+        title: 'Solicitar cancelación',
+        html:
+          '<div class="text-left mb-2">Describe brevemente el motivo:</div>' +
+          '<textarea id="motivoCancel" class="swal2-textarea" placeholder="Motivo"></textarea>',
+        showCancelButton: true,
+        confirmButtonText: 'Enviar solicitud',
+        cancelButtonText: 'Cerrar',
+        preConfirm: function(){
+          var txt = document.getElementById('motivoCancel').value.trim();
+          if (!txt) {
+            Swal.showValidationMessage('Por favor escribe un motivo.');
+            return false;
+          }
+          return txt;
+        }
+      }).then(function(res){
+        if (res.isConfirmed) {
+          clasesHoy[idx].cancelSolicitada = true;
+          // Redibujar fila para deshabilitar botón
+          $('#tblClasesHoy').DataTable().row(idx).data(clasesHoy[idx]).draw(false);
+          Swal.fire('Solicitud enviada', 'Tu solicitud de cancelación ha sido enviada (demo).', 'success');
+        }
+      });
+    }
+
+    function reportarClase(idx) {
+      Swal.fire({
+        title: 'Reporte de clase (' + clasesHoy[idx].grupo + ')',
+        input: 'textarea',
+        inputPlaceholder: 'Escribe tus observaciones...',
+        showCancelButton: true,
+        confirmButtonText: 'Enviar'
+      }).then(function(res){
+        if (res.isConfirmed) Swal.fire('Enviado', 'Reporte enviado (demo).', 'success');
+      });
+    }
+
+    // --- Init ---
+    $(function(){
+      // Tabla clases de hoy
+      $('#tblClasesHoy').DataTable({
+        data: clasesHoy,
+        columns: [
+          {data:'hora'},
+          {data:'grupo'},
+          {data:'nivel'},
+          {data:null, render: function(){ return '<a href="javascript:void(0)" onclick="abrirEnlace()">Abrir</a>'; }},
+          {data:'asistencia', render: function(d){ return renderAsistenciaBadge(d); }},
+          {data:null, orderable:false, render: function(data, type, row, meta){
+            // Botón de cancelar: deshabilitado si ya se solicitó
+            var disabledCancel = row.cancelSolicitada ? ' disabled' : '';
+            var titleCancel = row.cancelSolicitada ? ' title="Solicitud ya enviada"' : ' title="Solicitar Cancelar Clase"';
+            return '' +
+              '<div class="btn-group btn-group-sm">' +
+                '<button class="btn btn-outline-success" title="Marcar asistencia" onclick="marcarAsistencia(' + meta.row + ')">' +
+                  '<i class="fas fa-user-check"></i>' +
+                '</button>' +
+                '<button class="btn btn-outline-info" title="Reportar clase" onclick="reportarClase(' + meta.row + ')">' +
+                  '<i class="fas fa-flag"></i>' +
+                '</button>' +
+                '<button class="btn btn-outline-warning' + disabledCancel + '"' + titleCancel +
+                  ' onclick="solicitarCancelar(' + meta.row + ')">' +
+                  '<i class="fas fa-calendar-times"></i>' +
+                '</button>' +
+              '</div>';
+          }}
+        ],
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-MX.json' }
+      });
+
+      // Tabla grupos (abajo)
+      $('#tblGrupos').DataTable({
+        data: grupos,
+        columns: [
+          {data:'grupo'},
+          {data:'alumnos'}
+        ],
+        paging:false, searching:false, info:false,
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-MX.json' }
+      });
+    });
+  </script>
+</body>
+</html>

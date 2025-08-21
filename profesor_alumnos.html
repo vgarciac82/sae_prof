@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Profesor - Alumnos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+
+  <!-- CSS desde CDN -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/css/adminlte.min.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@5.15.4/css/all.min.css">
+  <link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap4.min.css">
+</head>
+<body class="hold-transition">
+
+  <section class="content-header">
+    <div class="container-fluid"><h1>Alumnos</h1></div>
+  </section>
+
+  <section class="content">
+    <div class="container-fluid">
+      <div class="row mb-3">
+        <div class="col-md-4">
+          <label>Grupo</label>
+          <select id="selGrupo" class="form-control">
+            <option value="A1">A1</option>
+            <option value="B2">B2</option>
+            <option value="C1">C1</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-body">
+          <div class="table-responsive">
+            <table id="tblAlumnos" class="table table-striped table-bordered">
+              <thead class="thead-light">
+                <tr>
+                  <th>Alumno</th>
+                  <th>Email</th>
+                  <th>Última asistencia</th>
+                  <th>Observaciones</th>
+                  <th>Acciones</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- JS desde CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/admin-lte@3.2/dist/js/adminlte.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+  <script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap4.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+  <script>
+    // --- Datos mock por grupo ---
+    var dataPorGrupo = {
+      "A1": [
+        {alumno:"Ana Ruiz", email:"ana@example.com", ultima:"2025-08-19", obs:""},
+        {alumno:"Luis Martínez", email:"luis@example.com", ultima:"2025-08-18", obs:""}
+      ],
+      "B2": [
+        {alumno:"María López", email:"maria@example.com", ultima:"2025-08-18", obs:""},
+        {alumno:"Carlos Gómez", email:"carlos@example.com", ultima:"2025-08-17", obs:""}
+      ],
+      "C1": [
+        {alumno:"Sofía Torres", email:"sofia@example.com", ultima:"2025-08-16", obs:""},
+        {alumno:"Diego Hernández", email:"diego@example.com", ultima:"2025-08-15", obs:""}
+      ]
+    };
+
+    var dt = null;
+
+    function editarObs(idx) {
+      var row = dt.row(idx).data();
+      Swal.fire({
+        title: 'Observaciones',
+        input: 'textarea',
+        inputValue: row.obs || '',
+        inputPlaceholder: 'Escribe tus observaciones...',
+        showCancelButton: true,
+        confirmButtonText: 'Guardar'
+      }).then(function(r){
+        if (r.isConfirmed) {
+          row.obs = r.value || '';
+          dt.row(idx).data(row).draw(false);
+          Swal.fire('Guardado', 'Observación actualizada (demo).', 'success');
+        }
+      });
+    }
+
+    function cargarGrupo(grupo) {
+      var data = dataPorGrupo[grupo] || [];
+      if (dt) {
+        dt.clear().destroy();
+        $('#tblAlumnos tbody').empty();
+      }
+      dt = $('#tblAlumnos').DataTable({
+        data: data,
+        columns: [
+          {data:'alumno'},
+          {data:'email'},
+          {data:'ultima'},
+          {data:'obs', defaultContent:""},
+          {data:null, orderable:false, render:function(data, type, row, meta){
+            return '<button class="btn btn-sm btn-outline-primary" onclick="editarObs(' + meta.row + ')">' +
+                     '<i class="fas fa-edit"></i> Editar' +
+                   '</button>';
+          }}
+        ],
+        language: { url: 'https://cdn.datatables.net/plug-ins/1.13.4/i18n/es-MX.json' }
+      });
+    }
+
+    $(function(){
+      $('#selGrupo').on('change', function(){ cargarGrupo(this.value); });
+      cargarGrupo($('#selGrupo').val());
+    });
+  </script>
+</body>
+</html>
